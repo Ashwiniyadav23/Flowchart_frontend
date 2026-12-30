@@ -40,7 +40,7 @@ function App() {
       {loginRole === 'student' && <p className="auth-toggle">
         {registering ? 'Already registered?' : 'New student?'}{' '}
         <button type="button" className="link-button" onClick={() => { setRegistering(value => !value); setError('') }}>
-          {registering ? 'Sign in' : 'Create an account'}
+          {registering ? 'Sign in' : 'Create an account first'}
         </button>
       </p>}
     </section>

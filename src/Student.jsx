@@ -13,22 +13,86 @@ export default function Student() {
     return () => clearInterval(poll)
   }, [at])
   const open = a => run(async () => load(a.attempt_id || (await api(`/student/assessments/${a.id}/start`, 'POST')).attempt_id))
-  if (!at) return <><div className="panel-header"><div><p className="eyebrow">Student workspace</p><h1>Your assessments</h1></div><span className="role-badge">Student</span></div><p className="error">{error}</p>
-    {!list.length && <p>No assessments are assigned to you yet.</p>}
-    {list.map(a => <section key={a.id}><h2>{a.title}</h2>
-      <p>{a.time_limit_min} minutes. Due {new Date(a.deadline).toLocaleString()}</p>
-      <button disabled={busy} onClick={() => open(a)}>{a.attempt_id ? 'Open' : 'Start'}</button></section>)}</>
+
+  if (!at) return <div className="student-page">
+    <div className="student-page-header">
+      <div>
+        <p className="eyebrow">Student workspace</p>
+        <h1>Your assessments</h1>
+        <p className="page-description">Review your assignments and continue where you left off.</p>
+      </div>
+      <span className="role-badge">Student</span>
+    </div>
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    {!list.length ? <section className="empty-state-card student-empty-state">
+      <div className="empty-icon" aria-hidden="true">▤</div>
+      <h2>No assessments yet</h2>
+      <p>When an assessment is assigned to you, it will appear here.</p>
+    </section> : <div className="student-assessment-list">
+      {list.map(a => <section className="student-assessment-card" key={a.id}>
+        <div className="student-assessment-main">
+          <div className="assessment-symbol" aria-hidden="true">▤</div>
+          <div className="student-assessment-details">
+            <div className="student-assessment-title">
+              <h2>{a.title}</h2>
+              <span className={`status-pill ${a.attempt_id ? 'in_progress' : 'published'}`}>{a.attempt_id ? 'In progress' : 'Ready'}</span>
+            </div>
+            <div className="student-assessment-meta">
+              <span>{a.time_limit_min} minutes</span>
+              <span>Due {new Date(a.deadline).toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+        <button className="student-assessment-action" disabled={busy} onClick={() => open(a)}>
+          {a.attempt_id ? 'Continue assessment' : 'Start assessment'} <span aria-hidden="true">→</span>
+        </button>
+      </section>)}
+    </div>}
+  </div>
+
   const live = at.status === 'in_progress'
   const left = Math.max(0, Math.floor((new Date(at.expires_at) - Date.now()) / 1000))
-  return <><button onClick={() => setAt()}>Back</button>
-    <h2>{live ? `Time left ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `${at.status.replace('_', ' ')}: ${at.total} / ${at.max_total}${at.status === 'evaluated' ? '' : ' so far'}`}</h2>
-    <p className="error">{error}</p>
-    {at.answers.map((a, i) => <section key={a.id}><h3>Question {i + 1} ({a.max_marks} mark{a.max_marks === 1 ? '' : 's'})</h3><p>{a.text}</p>
-      {[1, 2].map(p => <div key={p}>
-        {a.images[p] && <Photo id={a.images[p]} />}
-        {live && <label>{a.images[p] ? 'Replace' : 'Add'} image {p}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
-          onChange={e => { const f = e.target.files[0]; if (f) run(async () => { await api(`/student/attempts/${at.id}/questions/${a.question_id}/images/${p}`, 'PUT', form(f)); await load(at.id) }) }} /></label>}
-      </div>)}
-      {!live && <Feedback a={a} />}</section>)}
-    {live && <button disabled={busy} onClick={() => run(async () => { await api(`/student/attempts/${at.id}/submit`, 'POST'); await load(at.id) })}>Submit assessment</button>}</>
+  return <div className="attempt-page">
+    <div className="attempt-toolbar">
+      <button className="text-button" onClick={() => setAt()}>← All assessments</button>
+      <div className="attempt-toolbar-meta">
+        <span className={`status-pill ${at.status}`}>{at.status.replace('_', ' ')}</span>
+        {live && <div className="attempt-timer"><span>Time remaining</span><strong>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</strong></div>}
+      </div>
+    </div>
+    <div className="attempt-page-heading">
+      <div>
+        <p className="eyebrow">{live ? 'Assessment in progress' : 'Assessment results'}</p>
+        <h1>{live ? 'Complete your questions' : 'Your submission'}</h1>
+        <p className="page-description">{at.answers.length} question{at.answers.length === 1 ? '' : 's'} · {at.max_total} total marks</p>
+      </div>
+      {!live && <div className="attempt-score-card"><span>Score</span><strong>{at.total}<small> / {at.max_total}</small></strong></div>}
+    </div>
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    <div className="student-question-list">
+      {at.answers.map((a, i) => <section className="student-question-card" key={a.id}>
+        <div className="student-question-header">
+          <span className="question-index">{String(i + 1).padStart(2, '0')}</span>
+          <div><p className="eyebrow">Question {i + 1}</p><h2>{a.max_marks} possible marks</h2></div>
+          <span className="question-total">{a.max_marks} marks</span>
+        </div>
+        <div className="question-prompt-copy">{a.text}</div>
+        {live && <p className="field-hint upload-instruction">Upload up to two clear photos of your flowchart.</p>}
+        <div className="answer-image-grid">
+          {[1, 2].map(p => {
+            if (!live && !a.images[p]) return null
+            return <div className="answer-image-slot" key={p}>
+              {a.images[p] ? <Photo id={a.images[p]} /> : <div className="empty-image-slot"><span aria-hidden="true">＋</span><span>Photo {p}</span></div>}
+              {live && <label className="image-upload-control">{a.images[p] ? 'Replace photo' : `Add photo ${p}`}
+                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
+                  onChange={e => { const f = e.target.files[0]; if (f) run(async () => { await api(`/student/attempts/${at.id}/questions/${a.question_id}/images/${p}`, 'PUT', form(f)); await load(at.id) }) }} />
+              </label>}
+            </div>
+          })}
+        </div>
+        {!live && <Feedback a={a} />}
+      </section>)}
+    </div>
+    {live && <button className="submit-assessment-button" disabled={busy} onClick={() => run(async () => { await api(`/student/attempts/${at.id}/submit`, 'POST'); await load(at.id) })}>Submit assessment</button>}
+  </div>
 }
