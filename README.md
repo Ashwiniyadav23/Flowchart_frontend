@@ -13,10 +13,13 @@ submission review panels.
 
 ```sh
 npm install
+cp .env.example .env
 npm run dev
 ```
 
-Open http://localhost:5173. Vite proxies `/api` requests to the local backend.
+Set `VITE_API_URL` in `.env` to the backend origin (default:
+`http://localhost:8000`). Open http://localhost:5173. Vite proxies `/api`
+requests to that backend.
 Students can create their own accounts from the sign-in page; administrators
 are created with the backend seed command.
 
